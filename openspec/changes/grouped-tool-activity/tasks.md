@@ -27,7 +27,7 @@
 ## 5. Verification
 
 - [x] 5.1 Run `npm test`, `npm run build` and `npm run lint`; all pass with no new warnings.
-- [ ] 5.2 In a disposable vault, run a turn with reads, edits, shell calls and a failure; confirm the groups, counts, live seven-row window, pause on scroll, settle behavior, failure line, tool details and the unchanged changed-files disclosure. Append the evidence and any limitation to `docs/runtime-compatibility.md`.
+- [x] 5.2 In a disposable vault, run a turn with reads, edits, shell calls and a failure; confirm the groups, counts, live seven-row window, pause on scroll, settle behavior, failure line, tool details and the unchanged changed-files disclosure. Append the evidence and any limitation to `docs/runtime-compatibility.md`.
 
 ## Workflow follow-up
 
