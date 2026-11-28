@@ -2,7 +2,7 @@
 
 ## 1. Grouping model
 
-- [ ] 1.1 Add `src/ui/activity-groups.ts` with tool-name normalisation, the explore/edit/run/other classification, standalone delegation/question handling and the uncounted note tools. Verify with a new `tests/activity-groups.test.mjs` covering `bash`/`shell`, `task`/`subagent`, namespaced MCP names and unknown tools.
+- [x] 1.1 Add `src/ui/activity-groups.ts` with tool-name normalisation, the explore/edit/run/other classification, standalone delegation/question handling and the uncounted note tools. Verify with a new `tests/activity-groups.test.mjs` covering `bash`/`shell`, `task`/`subagent`, namespaced MCP names and unknown tools.
 - [ ] 1.2 Build contiguous runs from an assistant message's visible parts, merge same-phase neighbours, and absorb up to five look-ups before an edit or after an edit/run; keep text, standalone calls and non-tool parts as breaks. Verify the run shapes and absorption cases in `tests/activity-groups.test.mjs`.
 - [ ] 1.3 Compute each group's phase, drawn-row count, unique files changed, `+A −D` totals from edit/patch metadata, failed count, commands, unique files read, `explored`, `searched the web` and the `N steps` fallback. Verify singular/plural lines, one-row groups and incomplete-diff omission in `tests/activity-groups.test.mjs`.
 
