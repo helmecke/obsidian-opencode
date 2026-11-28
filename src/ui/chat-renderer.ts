@@ -57,6 +57,7 @@ export class ChatRenderer {
 	private attachButton?: HTMLButtonElement;
 	private conversation?: ConversationRenderer;
 	private conversationOptions?: ConversationOptions;
+	private activityNearBottom?: boolean;
 	private suggestions?: ComposerSuggest;
 	private parentTitle?: string;
 	private signatures = { errors: '' };
@@ -211,12 +212,15 @@ export class ChatRenderer {
 
 	private attachRendering(opening: Component): void {
 		if (!this.messagesEl || !this.contentEl) return;
+		const messages = this.messagesEl;
 		const options: ConversationOptions = {
 			createMarkdown: (container): MarkdownLike => new MarkdownBlock(
 				{ app: this.app, component: opening, sourcePath: VAULT_ROOT_SOURCE }, container),
 			modelLabel: (model) => this.modelLabel(model),
 			agentLabel: (agent) => this.agentLabel(agent),
 			showReasoning: this.showReasoning,
+			isReadingActivity: (group) => !(this.activityNearBottom ?? this.isNearBottom(messages))
+				|| group.contains(group.ownerDocument.activeElement),
 			openSubagent: (childID) => this.handlers.openSubagent(childID),
 			changedFiles: this.diffAccessor ? {
 				load: (message, bounds) => {
@@ -231,6 +235,14 @@ export class ChatRenderer {
 		};
 		this.conversationOptions = options;
 		this.conversation = new ConversationRenderer(this.messagesEl, options);
+		const conversation = this.conversation;
+		opening.registerDomEvent(messages, 'scroll', () => conversation.resumeLiveWindows(), { passive: true });
+		opening.registerDomEvent(messages, 'focusout', () => {
+			// Focusout fires before activeElement points at the incoming focus target.
+			queueMicrotask(() => {
+				if (this.conversation === conversation) conversation.resumeLiveWindows();
+			});
+		});
 		const environment: LinkEnvironment = {
 			resolve: (linkpath, sourcePath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath),
 			open: (href, sourcePath, paneType) => this.openLink(href, sourcePath, paneType),
@@ -432,9 +444,18 @@ export class ChatRenderer {
 
 	private updateMessages(): void {
 		if (!this.state || !this.conversation || !this.messagesEl) return;
-		const nearBottom = this.messagesEl.scrollHeight - this.messagesEl.scrollTop - this.messagesEl.clientHeight < 80;
-		this.conversation.render(this.state.conversation?.messages ?? [], this.state.pendingPrompt);
+		const nearBottom = this.isNearBottom(this.messagesEl);
+		this.activityNearBottom = nearBottom;
+		try {
+			this.conversation.render(this.state.conversation?.messages ?? [], this.state.pendingPrompt);
+		} finally {
+			this.activityNearBottom = undefined;
+		}
 		if (nearBottom) this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
+	}
+
+	private isNearBottom(messages: HTMLElement): boolean {
+		return messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
 	}
 
 	private updateErrors(): void {

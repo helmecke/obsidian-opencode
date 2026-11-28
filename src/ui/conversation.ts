@@ -227,6 +227,10 @@ export class ConversationRenderer {
 		this.entries.clear();
 	}
 
+	resumeLiveWindows(): void {
+		for (const entry of this.entries.values()) entry.activity?.resumeLiveWindow();
+	}
+
 	private createEntry(id: string, message: SessionMessageInfo): Entry {
 		const kind = entryKind(message);
 		const rootClass = `opencode-message opencode-message-${message.type}${kind === 'embed' ? ' opencode-message-subagent' : ''}`;

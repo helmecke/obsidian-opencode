@@ -42,12 +42,14 @@ interface GroupView {
 export class ActivityLayout {
 	private groups: GroupView[] = [];
 	private readonly openByPart = new Map<string, boolean>();
+	private liveGroup?: { view: GroupView; parts: readonly ActivityRow[] };
 
 	constructor(private readonly container: HTMLElement, private readonly reading?: (group: HTMLElement) => boolean) {}
 
 	render(rows: readonly ActivityRow[], live: boolean): void {
 		const segments = segmentActivity(rows, live);
 		const newest = live ? [...segments].reverse().find((segment) => segment.type === 'group') : undefined;
+		this.liveGroup = undefined;
 		const present = new Set(rows.map(({ key }) => key));
 		for (const key of this.openByPart.keys()) if (!present.has(key)) this.openByPart.delete(key);
 		const unmatched = new Set(this.groups);
@@ -77,13 +79,20 @@ export class ActivityLayout {
 			}
 			const label = summary.line.map(({ text }) => text).join(' · ');
 			if (group.label.textContent !== label) group.label.setText(label);
-			this.updateWindow(group, run.parts, segment === newest);
+			const isLive = segment === newest;
+			if (isLive) this.liveGroup = { view: group, parts: run.parts };
+			this.updateWindow(group, run.parts, isLive);
 			groups.push(group);
 			roots.push(group.element);
 		}
 		placeInOrder(this.container, roots);
 		for (const group of unmatched) group.element.remove();
 		this.groups = groups;
+	}
+
+	resumeLiveWindow(): void {
+		const live = this.liveGroup;
+		if (live && !this.reading?.(live.view.element)) this.updateWindow(live.view, live.parts, true);
 	}
 
 	private updateWindow(group: GroupView, parts: readonly ActivityRow[], live: boolean): void {
