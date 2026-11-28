@@ -54,7 +54,8 @@ test('prose seams use the theme paragraph rhythm without spacing a tool run', ()
 });
 
 test('a tool or reasoning group uses the same step, with tight rows', () => {
-	const band = ruleBody('.opencode-chat-messages .opencode-part-text + :is(.opencode-part-tool, .opencode-part-reasoning),\n.opencode-chat-messages :is(.opencode-part-tool, .opencode-part-reasoning) + .opencode-part-text');
+	const group = ':is(.opencode-part-tool, .opencode-part-reasoning, .opencode-activity-group)';
+	const band = ruleBody(`.opencode-chat-messages .opencode-part-text + ${group},\n.opencode-chat-messages ${group} + .opencode-part-text`);
 	assert.match(band, /margin-top: var\(--p-spacing\)/);
 	assert.match(css, /\.opencode-message\.opencode-last-part-group[\s\S]*?\+ \.opencode-message\.opencode-first-part-text/,
 		'A group edge keeps its gap when a message split lands on it');
@@ -62,6 +63,23 @@ test('a tool or reasoning group uses the same step, with tight rows', () => {
 	assert.ok(!/:has\(/.test(css), 'Message spacing uses rendered classes, not :has()');
 	assert.ok(!/\.opencode-part-tool \+ \.opencode-part-tool|:is\(\.opencode-part-tool, \.opencode-part-reasoning\) \+ :is\(\.opencode-part-tool, \.opencode-part-reasoning\)/.test(css),
 		'Rows inside one group get no margin of their own');
+});
+
+test('activity groups use scoped theme styles for the line, indent, row rhythm and failure', () => {
+	assert.match(ruleBody('.opencode-chat-messages .opencode-activity-group > .opencode-activity-group-summary'),
+		/color: var\(--text-muted\)/);
+	assert.match(ruleBody('.opencode-chat-messages .opencode-activity-group > .opencode-activity-group-body'),
+		/padding-inline-start: var\(--size-4-5\)/);
+	assert.match(ruleBody('.opencode-chat-messages .opencode-activity-group-body > .opencode-part > details > .opencode-disclosure-summary'),
+		/padding-block: var\(--size-2-1\)/);
+	assert.match(ruleBody('.opencode-chat-messages .opencode-activity-group .opencode-activity-group-failed'),
+		/color: var\(--text-error\)/);
+	for (const [, selectors, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		if (!selectors.includes('.opencode-activity-group')) continue;
+		assert.ok(!/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|oklch)\(|!important/i.test(declarations));
+		assert.ok(selectors.trim().split('\n').every((selector) => selector.trim().startsWith('.opencode-chat-messages ')),
+			'Group selectors must be scoped to the transcript');
+	}
 });
 
 test('both sides of a prompt use the same spacing step as prose', () => {

@@ -164,8 +164,8 @@
 	margin-top: var(--p-spacing);
 }
 
-.opencode-chat-messages .opencode-part-text + :is(.opencode-part-tool, .opencode-part-reasoning),
-.opencode-chat-messages :is(.opencode-part-tool, .opencode-part-reasoning) + .opencode-part-text {
+.opencode-chat-messages .opencode-part-text + :is(.opencode-part-tool, .opencode-part-reasoning, .opencode-activity-group),
+.opencode-chat-messages :is(.opencode-part-tool, .opencode-part-reasoning, .opencode-activity-group) + .opencode-part-text {
 	margin-top: var(--p-spacing);
 }
 
@@ -556,6 +556,15 @@
 
 .opencode-chat-messages .opencode-activity-group > .opencode-activity-group-summary {
 	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.opencode-chat-messages .opencode-activity-group > .opencode-activity-group-body {
+	padding-inline-start: var(--size-4-5);
+}
+
+.opencode-chat-messages .opencode-activity-group-body > .opencode-part > details > .opencode-disclosure-summary {
+	padding-block: var(--size-2-1);
 }
 
 .opencode-chat-messages .opencode-activity-group .opencode-activity-group-failed {

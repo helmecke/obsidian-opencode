@@ -17,7 +17,7 @@
 
 ## 3. Styling
 
-- [ ] 3.1 Add scoped group-line, nested indent, tight row spacing and error-colour rules to `styles.css`, using theme variables only. Verify `tests/style-contract.test.mjs` covers the new classes and rejects colour literals, `!important` and unscoped selectors.
+- [x] 3.1 Add scoped group-line, nested indent, tight row spacing and error-colour rules to `styles.css`, using theme variables only. Verify `tests/style-contract.test.mjs` covers the new classes and rejects colour literals, `!important` and unscoped selectors.
 
 ## 4. Documentation
 
