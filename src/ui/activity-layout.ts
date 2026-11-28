@@ -49,6 +49,8 @@ export class ActivityLayout {
 	render(rows: readonly ActivityRow[], live: boolean): void {
 		const segments = segmentActivity(rows, live);
 		const newest = live ? [...segments].reverse().find((segment) => segment.type === 'group') : undefined;
+		const previousLive = this.liveGroup?.view;
+		const pausedWindow = previousLive && this.reading?.(previousLive.element) ? previousLive.window : undefined;
 		this.liveGroup = undefined;
 		const present = new Set(rows.map(({ key }) => key));
 		for (const key of this.openByPart.keys()) if (!present.has(key)) this.openByPart.delete(key);
@@ -80,7 +82,11 @@ export class ActivityLayout {
 			this.updateLabel(group, summary.line);
 			const isLive = segment === newest;
 			if (isLive) this.liveGroup = { view: group, parts: run.parts };
-			this.updateWindow(group, run.parts, isLive);
+			// The live slice follows overlapping rows even when another disclosure
+			// has more overlap with the merged group and owns its container.
+			const held = isLive && pausedWindow && run.parts.some(({ key }) => pausedWindow.has(key))
+				? pausedWindow : undefined;
+			this.updateWindow(group, run.parts, isLive, held);
 			groups.push(group);
 			roots.push(group.element);
 		}
@@ -105,17 +111,15 @@ export class ActivityLayout {
 		}
 	}
 
-	private updateWindow(group: GroupView, parts: readonly ActivityRow[], live: boolean): void {
+	private updateWindow(group: GroupView, parts: readonly ActivityRow[], live: boolean,
+		held?: ReadonlySet<string>): void {
 		let explicit: boolean | undefined;
 		for (const key of group.keys) {
 			const open = this.openByPart.get(key);
 			if (open !== undefined) explicit = Boolean(explicit || open);
 		}
 		group.element.open = explicit ?? live;
-		if (!live) group.window = undefined;
-		else if (!group.window || !this.reading?.(group.element)) {
-			group.window = new Set(parts.slice(-liveRows).map(({ key }) => key));
-		}
+		group.window = live ? held ?? new Set(parts.slice(-liveRows).map(({ key }) => key)) : undefined;
 		const visible = [];
 		for (const { key, root } of parts) {
 			if (!group.window || group.window.has(key)) visible.push(root);

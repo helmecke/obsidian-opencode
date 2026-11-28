@@ -143,6 +143,28 @@ test('only the newest group is live and an explicitly opened group stays open on
 	assert.equal(last.querySelectorAll('.opencode-part-tool').length, 9);
 });
 
+test('a paused slice follows live rows when the containing group is merged into another disclosure', () => {
+	const target = container();
+	let pausedGroup;
+	const view = renderer(target, { isReadingActivity: (group) => group === pausedGroup });
+	const edits = Array.from({ length: 7 }, (_, index) => ({ ...tool(`edit-${index}`), name: 'edit' }));
+	const reads = Array.from({ length: 5 }, (_, index) => tool(`read-${index}`, { filePath: `read-${index}` }));
+	const render = (parts) => view.render([assistant('a1', parts, { created: 0 })]);
+	render([...edits, ...reads]);
+	const [earlier, live] = target.querySelectorAll('.opencode-activity-group');
+	const originalRows = Array.from(live.querySelector('.opencode-activity-group-body').children);
+	pausedGroup = live;
+	render([...edits, ...reads, { ...tool('another'), name: 'edit' }]);
+	assert.equal(target.querySelector('.opencode-activity-group'), earlier);
+	assert.equal(earlier.open, true);
+	const body = earlier.querySelector('.opencode-activity-group-body');
+	assert.deepEqual(Array.from(body.children), originalRows);
+	pausedGroup = undefined;
+	view.resumeLiveWindows();
+	assert.equal(body.children.length, 7);
+	assert.equal(body.children[1], originalRows[0]);
+});
+
 test('a failure updates the activity line and preserves row details without opening a settled group', () => {
 	const target = container();
 	const view = renderer(target);
