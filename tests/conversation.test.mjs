@@ -37,6 +37,35 @@ function renderer(target, options = {}) {
 	return new ConversationRenderer(target, { createMarkdown, ...options });
 }
 
+test('streamed grouping keeps existing roots, their listeners, order and the open disclosure', () => {
+	const target = container();
+	const view = renderer(target);
+	const edit = (id) => ({ ...tool(id, { filePath: `${id}.md` }), name: 'edit' });
+	const first = edit('edit-one');
+	const second = edit('edit-two');
+	view.render([assistant('a1', [first, second], { created: 0 })]);
+	const group = target.querySelector('details.opencode-activity-group');
+	const inner = group.querySelector('.opencode-activity-group-body');
+	const initial = Array.from(inner.children);
+	const detail = initial[0].querySelector('details');
+	detail.open = true;
+	group.open = true;
+	let clicks = 0;
+	detail.querySelector('summary').addEventListener('click', () => clicks++);
+
+	view.render([assistant('a1', [tool('lookup'), first, { ...second, time: { created: 10, ran: 20 } }, edit('edit-three')],
+		{ created: 0 })]);
+	assert.equal(target.querySelector('.opencode-activity-group'), group);
+	assert.equal(group.open, true);
+	assert.deepEqual(Array.from(inner.children).slice(1, 3), initial);
+	assert.deepEqual(Array.from(inner.querySelectorAll('.opencode-tool-name'), (name) => name.textContent),
+		['read', 'edit', 'edit', 'edit']);
+	assert.equal(detail.open, true);
+	click(detail.querySelector('summary'));
+	assert.equal(clicks, 1);
+	assert.equal(detail.open, false);
+});
+
 test('entries use a quoted prompt aside with accessible labels and no visible role text', () => {
 	const target = container();
 	renderer(target).render([

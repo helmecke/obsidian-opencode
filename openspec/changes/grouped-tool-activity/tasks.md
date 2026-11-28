@@ -8,7 +8,7 @@
 
 ## 2. Conversation rendering
 
-- [ ] 2.1 Render multi-row groups as native `opencode-activity-group` disclosures whose bodies hold the existing tool and reasoning roots; move roots rather than recreating views and match groups to containers by part-id overlap. Verify in `tests/conversation.test.mjs` that a streamed update preserves row identity, order, listeners and an open group.
+- [x] 2.1 Render multi-row groups as native `opencode-activity-group` disclosures whose bodies hold the existing tool and reasoning roots; move roots rather than recreating views and match groups to containers by part-id overlap. Verify in `tests/conversation.test.mjs` that a streamed update preserves row identity, order, listeners and an open group.
 - [ ] 2.2 Render one-row groups as the bare tool or reasoning row, add the phase icon at rest and chevron on hover/focus/open, and keep the summary as the accessible name. Verify the DOM and labels in `tests/conversation.test.mjs`, and add the class assertions to `tests/style-contract.test.mjs`.
 - [ ] 2.3 Keep the newest group of an unfinished assistant message open with its last seven nested rows, pause the window while reading, fold on completion unless the user opened it, and expose every row after settling. Verify the live, paused, settled and user-opened cases in `tests/conversation.test.mjs`.
 - [ ] 2.4 Pass the transcript's reading state from `ChatRenderer` into the conversation renderer, using the existing near-bottom threshold and focus inside the live group. Verify in `tests/chat-renderer.test.mjs` that scrolling away holds the window and returning advances it.

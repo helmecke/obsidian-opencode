@@ -6,6 +6,8 @@ import type { DiffBounds } from '../opencode/diff-bounds';
 import { ChangedFilesDisclosure } from './changed-files';
 import type { ChangedFilesActions } from './changed-files';
 import { createDisclosureIcon } from './disclosure-icon';
+import { ActivityLayout, placeInOrder } from './activity-layout';
+import type { ActivityRow } from './activity-layout';
 import { durationBetween } from './duration';
 import { ToolEntryView } from './tool-entry';
 import type { ToolEntry } from './tool-entry';
@@ -54,6 +56,7 @@ interface Entry {
 	readonly parts: Map<string, Part>;
 	readonly markdowns: Set<MarkdownLike>;
 	readonly tools: Set<ToolEntry>;
+	activity?: ActivityLayout;
 	kind: 'user' | 'assistant' | 'notice' | 'disclosure' | 'embed';
 	signature: string;
 	footnote?: HTMLElement;
@@ -207,12 +210,14 @@ export class ConversationRenderer {
 			this.disposeEntry(entry);
 			this.entries.delete(id);
 		}
+		const roots = [];
 		for (const item of desired) {
 			const entry = item.prompt ? this.promptEntry(item.id, item.prompt)
 				: this.entries.get(item.id) ?? this.createEntry(item.id, item.message!);
 			if (item.message) this.updateEntry(entry, item.message, item.footnote, visible);
-			this.container.appendChild(entry.root);
+			roots.push(entry.root);
 		}
+		placeInOrder(this.container, roots);
 	}
 
 	dispose(): void {
@@ -280,6 +285,7 @@ export class ConversationRenderer {
 		const assistant = message;
 		const completed = assistant.time.completed !== undefined;
 		const keys = new Set<string>();
+		const rows: ActivityRow[] = [];
 		for (let index = 0; index < assistant.content.length; index++) {
 			const content = assistant.content[index];
 			if (!content) continue;
@@ -299,15 +305,21 @@ export class ConversationRenderer {
 				part.markdown?.set(content.text, completed);
 				if (part.preview) setPreview(part.preview, reasoningPreview(content.text));
 			}
-			entry.body.appendChild(part.root);
+			const row = { key, root: part.root };
+			if (content.type === 'tool') rows.push({ ...row, type: 'tool', tool: content });
+			else rows.push({ ...row, type: content.type === 'reasoning' ? 'reasoning' : 'boundary' });
 		}
 		for (const [key, part] of entry.parts) {
 			if (keys.has(key)) continue;
 			part.markdown?.dispose();
 			part.tool?.dispose();
+			if (part.markdown) entry.markdowns.delete(part.markdown);
+			if (part.tool) entry.tools.delete(part.tool);
 			part.root.remove();
 			entry.parts.delete(key);
 		}
+		entry.activity ??= new ActivityLayout(entry.body);
+		entry.activity.render(rows, !completed);
 		this.syncEdgeClasses(entry);
 		this.syncChangedFiles(entry, assistant, messages);
 		this.syncFootnote(entry, footnote);
@@ -422,7 +434,7 @@ export class ConversationRenderer {
 			notify: (message) => options.notify?.(message),
 		});
 		entry.changedFiles.update(files, () => options.load(assistant, turnBounds(assistant, messages)));
-		entry.body.appendChild(entry.changedFiles.element);
+		if (entry.body.lastChild !== entry.changedFiles.element) entry.body.appendChild(entry.changedFiles.element);
 	}
 
 	private syncFootnote(entry: Entry, footnote?: FootnoteInfo): void {
