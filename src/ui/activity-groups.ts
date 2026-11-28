@@ -1,4 +1,5 @@
 import type { SessionMessageAssistantTool } from '@opencode/client';
+import { changedToolFiles, toolInputPath } from './tool-file-facts';
 
 export type ActivityPhase = 'explore' | 'edit' | 'run' | 'other';
 
@@ -80,4 +81,62 @@ export function segmentActivity<T extends ActivityPart>(parts: readonly T[], liv
 	}
 	flush(live);
 	return segments;
+}
+
+export interface ActivitySummary {
+	phase: ActivityPhase;
+	rows: number;
+	hasHeader: boolean;
+	line: { text: string; error?: boolean }[];
+}
+
+function quantity(count: number, singular: string, plural = `${singular}s`): string {
+	return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function summarizeActivity(run: ActivityRun<ActivityPart>): ActivitySummary {
+	const changed = new Set<string>();
+	const read = new Set<string>();
+	let additions = 0;
+	let deletions = 0;
+	let completeDiff = true;
+	let failed = 0;
+	let commands = 0;
+	let calls = 0;
+	let explored = false;
+	let web = false;
+	for (const part of run.parts) {
+		if (part.type !== 'tool') continue;
+		calls++;
+		const { name, phase, counted } = classifyTool(part.tool.name);
+		const { state } = part.tool;
+		if (state.status === 'error') failed++;
+		if (phase === 'edit' && state.status === 'completed') {
+			for (const file of changedToolFiles(state)) {
+				if (file.path) changed.add(file.path);
+				if (file.path && file.counts) {
+					additions += file.counts.additions;
+					deletions += file.counts.deletions;
+				} else completeDiff = false;
+			}
+		} else if (phase === 'explore') {
+			explored = true;
+			web ||= name === 'webfetch' || name === 'websearch';
+			const path = name === 'read' ? toolInputPath(state) : undefined;
+			if (path) read.add(path);
+		} else if (counted && phase !== 'edit') commands++;
+	}
+	const line: ActivitySummary['line'] = [];
+	if (changed.size) {
+		const stats = completeDiff ? ` (+${additions} −${deletions})` : '';
+		line.push({ text: `${quantity(changed.size, 'file changed', 'files changed')}${stats}` });
+	}
+	if (failed) line.push({ text: `${failed} failed`, error: true });
+	if (commands) line.push({ text: quantity(commands, 'command run', 'commands run') });
+	if (read.size) line.push({ text: quantity(read.size, 'file read', 'files read') });
+	else if (explored) line.push({ text: 'explored' });
+	if (web) line.push({ text: 'searched the web' });
+	if (!line.length) line.push({ text: quantity(calls, 'step') });
+	const phase = changed.size ? 'edit' : commands ? 'run' : explored ? 'explore' : run.phase;
+	return { phase, rows: run.parts.length, hasHeader: run.parts.length > 1, line };
 }
