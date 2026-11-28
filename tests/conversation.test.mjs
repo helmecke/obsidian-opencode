@@ -143,6 +143,31 @@ test('only the newest group is live and an explicitly opened group stays open on
 	assert.equal(last.querySelectorAll('.opencode-part-tool').length, 9);
 });
 
+test('a failure updates the activity line and preserves row details without opening a settled group', () => {
+	const target = container();
+	const view = renderer(target);
+	const bash = { ...tool('one', { command: 'one' }), name: 'bash' };
+	const failed = { ...tool('two', { command: 'two' }), name: 'shell',
+		state: { status: 'error', input: { command: 'two' }, error: { message: 'No such file' } } };
+	const render = (second, completed) => view.render([assistant('a1', [bash, second], { created: 0, completed })]);
+	render({ ...failed, state: bash.state });
+	const group = target.querySelector('.opencode-activity-group');
+	assert.equal(group.open, true);
+	render(failed);
+	assert.equal(group.open, true, 'A live failure does not close its group');
+	const summary = group.querySelector('summary');
+	assert.equal(summary.textContent, '1 failed · 2 commands run');
+	assert.equal(summary.querySelector('.opencode-activity-group-failed').textContent, '1 failed');
+	render(failed, 20);
+	assert.equal(group.open, false, 'A settled failure does not open its group');
+	click(summary);
+	const row = group.querySelector('.is-failed').closest('details');
+	assert.equal(row.open, false);
+	assert.equal(row.querySelector('.opencode-tool-status').textContent, 'Failed');
+	click(row.querySelector('summary'));
+	assert.match(row.querySelector('.opencode-tool-body').textContent, /Error.*No such file/s);
+});
+
 test('entries use a quoted prompt aside with accessible labels and no visible role text', () => {
 	const target = container();
 	renderer(target).render([

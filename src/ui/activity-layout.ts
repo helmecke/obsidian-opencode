@@ -1,5 +1,5 @@
 import { segmentActivity, summarizeActivity } from './activity-groups';
-import type { ActivityPart, ActivityPhase } from './activity-groups';
+import type { ActivityPart, ActivityPhase, ActivitySummary } from './activity-groups';
 import { createDisclosureIcon } from './disclosure-icon';
 
 export type ActivityRow = ActivityPart & { key: string; root: HTMLElement };
@@ -77,8 +77,7 @@ export class ActivityLayout {
 				group.icon = icon;
 				group.phase = summary.phase;
 			}
-			const label = summary.line.map(({ text }) => text).join(' · ');
-			if (group.label.textContent !== label) group.label.setText(label);
+			this.updateLabel(group, summary.line);
 			const isLive = segment === newest;
 			if (isLive) this.liveGroup = { view: group, parts: run.parts };
 			this.updateWindow(group, run.parts, isLive);
@@ -93,6 +92,17 @@ export class ActivityLayout {
 	resumeLiveWindow(): void {
 		const live = this.liveGroup;
 		if (live && !this.reading?.(live.view.element)) this.updateWindow(live.view, live.parts, true);
+	}
+
+	private updateLabel(group: GroupView, line: ActivitySummary['line']): void {
+		const label = line.map(({ text }) => text).join(' · ');
+		if (group.label.textContent === label) return;
+		group.label.empty();
+		for (const [index, item] of line.entries()) {
+			if (index) group.label.append(' · ');
+			if (item.error) group.label.createSpan({ cls: 'opencode-activity-group-failed', text: item.text });
+			else group.label.append(item.text);
+		}
 	}
 
 	private updateWindow(group: GroupView, parts: readonly ActivityRow[], live: boolean): void {

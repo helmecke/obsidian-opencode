@@ -558,6 +558,10 @@
 	font-size: var(--font-ui-small);
 }
 
+.opencode-chat-messages .opencode-activity-group .opencode-activity-group-failed {
+	color: var(--text-error);
+}
+
 .opencode-tool-icon,
 .opencode-disclosure-icon {
 	display: inline-flex;

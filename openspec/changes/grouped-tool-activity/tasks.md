@@ -12,7 +12,7 @@
 - [x] 2.2 Render one-row groups as the bare tool or reasoning row, add the phase icon at rest and chevron on hover/focus/open, and keep the summary as the accessible name. Verify the DOM and labels in `tests/conversation.test.mjs`, and add the class assertions to `tests/style-contract.test.mjs`.
 - [x] 2.3 Keep the newest group of an unfinished assistant message open with its last seven nested rows, pause the window while reading, fold on completion unless the user opened it, and expose every row after settling. Verify the live, paused, settled and user-opened cases in `tests/conversation.test.mjs`.
 - [x] 2.4 Pass the transcript's reading state from `ChatRenderer` into the conversation renderer, using the existing near-bottom threshold and focus inside the live group. Verify in `tests/chat-renderer.test.mjs` that scrolling away holds the window and returning advances it.
-- [ ] 2.5 Keep failed calls counted in the group line in the error colour, leave the group folded, and retain each failed row's error detail. Verify the line, the error state and the absence of auto-open in `tests/conversation.test.mjs`.
+- [x] 2.5 Keep failed calls counted in the group line in the error colour, leave the group folded, and retain each failed row's error detail. Verify the line, the error state and the absence of auto-open in `tests/conversation.test.mjs`.
 - [ ] 2.6 Join reasoning to an open group and keep delegation, questions and text as boundaries. Verify with `Show reasoning` on and off in `tests/conversation.test.mjs`, including a group that becomes a bare row when reasoning is hidden.
 
 ## 3. Styling
