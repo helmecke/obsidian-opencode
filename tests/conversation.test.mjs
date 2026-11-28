@@ -66,6 +66,33 @@ test('streamed grouping keeps existing roots, their listeners, order and the ope
 	assert.equal(detail.open, false);
 });
 
+test('only multi-row groups get a named native summary and a decorative phase icon', () => {
+	for (const [name, icon, label] of [
+		['read', 'search', '2 files read'],
+		['edit', 'file-diff', '2 files changed'],
+		['shell', 'terminal', '2 commands run'],
+		['todoread', 'wrench', '2 steps'],
+	]) {
+		const target = container();
+		const view = renderer(target);
+		const call = (id) => ({ ...tool(id), name,
+			state: { status: 'completed', input: { path: `${id}.md` }, content: [] } });
+		view.render([assistant('a1', [call('one')], { created: 0 })]);
+		const bare = target.querySelector('.opencode-message-body-assistant > .opencode-part-tool');
+		assert.ok(bare);
+		assert.equal(target.querySelector('.opencode-activity-group'), null);
+		view.render([assistant('a1', [call('one'), call('two')], { created: 0, completed: 30 })]);
+		const summary = target.querySelector('details.opencode-activity-group > summary.opencode-disclosure-summary');
+		assert.equal(summary.textContent, label);
+		assert.equal(summary.hasAttribute('aria-label'), false, 'The native accessible name comes from the line');
+		assert.ok(summary.querySelector(`[aria-hidden="true"] .opencode-disclosure-glyph .lucide-${icon}`));
+		assert.ok(summary.querySelector('[aria-hidden="true"] .opencode-disclosure-chevron .lucide-chevron-right'));
+		assert.equal(target.querySelector('.opencode-activity-group-body > .opencode-part-tool'), bare);
+		click(summary);
+		assert.equal(summary.parentElement.open, true);
+	}
+});
+
 test('entries use a quoted prompt aside with accessible labels and no visible role text', () => {
 	const target = container();
 	renderer(target).render([

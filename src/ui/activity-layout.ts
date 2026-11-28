@@ -1,7 +1,12 @@
 import { segmentActivity, summarizeActivity } from './activity-groups';
-import type { ActivityPart } from './activity-groups';
+import type { ActivityPart, ActivityPhase } from './activity-groups';
+import { createDisclosureIcon } from './disclosure-icon';
 
 export type ActivityRow = ActivityPart & { key: string; root: HTMLElement };
+
+const phaseIcons: Record<ActivityPhase, string> = {
+	explore: 'search', edit: 'file-diff', run: 'terminal', other: 'wrench',
+};
 
 /** Leave already ordered nodes alone; use state-preserving moves where the host supports them. */
 export function placeInOrder(parent: HTMLElement, nodes: readonly HTMLElement[]): void {
@@ -22,6 +27,9 @@ export function placeInOrder(parent: HTMLElement, nodes: readonly HTMLElement[])
 interface GroupView {
 	element: HTMLDetailsElement;
 	summary: HTMLElement;
+	icon: HTMLElement;
+	phase: ActivityPhase;
+	label: HTMLElement;
 	body: HTMLElement;
 	keys: Set<string>;
 }
@@ -48,11 +56,17 @@ export class ActivityLayout {
 				continue;
 			}
 			const keys = new Set(run.parts.map(({ key }) => key));
-			const group = this.matchGroup(unmatched, keys) ?? this.createGroup();
+			const group = this.matchGroup(unmatched, keys) ?? this.createGroup(summary.phase);
 			unmatched.delete(group);
 			group.keys = keys;
+			if (group.phase !== summary.phase) {
+				const icon = createDisclosureIcon(group.summary, phaseIcons[summary.phase]);
+				group.icon.replaceWith(icon);
+				group.icon = icon;
+				group.phase = summary.phase;
+			}
 			const label = summary.line.map(({ text }) => text).join(' · ');
-			if (group.summary.textContent !== label) group.summary.setText(label);
+			if (group.label.textContent !== label) group.label.setText(label);
 			placeInOrder(group.body, run.parts.map(({ root }) => root));
 			groups.push(group);
 			roots.push(group.element);
@@ -76,10 +90,12 @@ export class ActivityLayout {
 		return best;
 	}
 
-	private createGroup(): GroupView {
+	private createGroup(phase: ActivityPhase): GroupView {
 		const element = this.container.createEl('details', { cls: 'opencode-activity-group' });
-		const summary = element.createEl('summary');
+		const summary = element.createEl('summary', { cls: 'opencode-disclosure-summary opencode-activity-group-summary' });
+		const icon = createDisclosureIcon(summary, phaseIcons[phase]);
+		const label = summary.createSpan({ cls: 'opencode-activity-group-label' });
 		const body = element.createDiv({ cls: 'opencode-activity-group-body' });
-		return { element, summary, body, keys: new Set() };
+		return { element, summary, icon, phase, label, body, keys: new Set() };
 	}
 }

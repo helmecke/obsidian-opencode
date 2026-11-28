@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+const css = (await readFile(new URL('../styles.css', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 
 function ruleBody(selector) {
 	const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -32,6 +32,20 @@ test('the transcript defers typography and margins to the reading view', () => {
 		'The host height does not overflow the composer column');
 	assert.match(messages, /flex: 1/);
 	assert.match(messages, /overflow-y: auto/);
+});
+
+test('activity summaries share the native disclosure icon swap and open rotation', () => {
+	const layout = ruleBody('.opencode-disclosure-summary');
+	assert.match(layout, /display: flex/);
+	assert.match(ruleBody('.opencode-chat-messages .opencode-activity-group > .opencode-activity-group-summary'),
+		/font-size: var\(--font-ui-small\)/);
+	assert.match(css, /^\.opencode-disclosure-chevron \{\s*display: none;/m);
+	for (const glyph of ['glyph', 'chevron']) {
+		assert.ok(ruleBody(`.opencode-disclosure-summary:hover .opencode-disclosure-${glyph},\n`
+			+ `.opencode-disclosure-summary:focus-visible .opencode-disclosure-${glyph},\n`
+			+ `details[open] > .opencode-disclosure-summary .opencode-disclosure-${glyph}`));
+	}
+	assert.match(ruleBody('details[open] > .opencode-disclosure-summary .opencode-disclosure-chevron svg'), /rotate\(90deg\)/);
 });
 
 test('prose seams use the theme paragraph rhythm without spacing a tool run', () => {

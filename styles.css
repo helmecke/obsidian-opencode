@@ -554,6 +554,10 @@
 	font-size: var(--font-ui-small);
 }
 
+.opencode-chat-messages .opencode-activity-group > .opencode-activity-group-summary {
+	font-size: var(--font-ui-small);
+}
+
 .opencode-tool-icon,
 .opencode-disclosure-icon {
 	display: inline-flex;
