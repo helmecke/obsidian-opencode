@@ -21,7 +21,7 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 Update the **Show reasoning** setting description in `src/settings.ts` to say a thought can join an activity group, and verify the settings copy test in `tests/settings.test.mjs`.
+- [x] 4.1 Update the **Show reasoning** setting description in `src/settings.ts` to say a thought can join an activity group, and verify the settings copy test in `tests/settings.test.mjs`.
 - [ ] 4.2 Update the README's tool-activity section to describe phase groups, the summary line, the live window and the fold behaviour; verify each statement against the implemented view. Keep internals out of the README.
 
 ## 5. Verification

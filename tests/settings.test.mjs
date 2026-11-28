@@ -97,6 +97,7 @@ test('settings definitions keep the four rows, their controls, and their order',
 	assert.equal(definitions[0].control.validate('C:\\Program Files\\OpenCode\\opencode.exe'), undefined);
 	assert.match(definitions[1].desc, /shared service is always reused/);
 	assert.match(definitions[2].desc, /Hidden by default/);
+	assert.match(definitions[2].desc, /A thought can join an activity group/);
 	assert.equal(tab.getControlValue('showReasoning'), false, 'Reasoning starts hidden');
 	assert.match(definitions[3].desc, /Off by default/);
 	assert.match(definitions[3].desc, /never attached while this is off/);
