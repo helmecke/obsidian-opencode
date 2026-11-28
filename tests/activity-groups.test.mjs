@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import test from 'node:test';
+import { compileFunction } from 'node:vm';
 import { build } from 'esbuild';
 
 const bundle = await build({ entryPoints: ['src/ui/activity-groups.ts'], bundle: true,
-	format: 'esm', platform: 'node', write: false });
-const { classifyTool, segmentActivity, summarizeActivity } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
+	format: 'cjs', platform: 'node', write: false });
+const module = { exports: {} };
+compileFunction(bundle.outputFiles[0].text, ['require', 'module', 'exports'])(
+	createRequire(import.meta.url), module, module.exports);
+const { classifyTool, segmentActivity, summarizeActivity } = module.exports;
 
 test('tool classification recognizes aliases, MCP namespace and standalone calls', () => {
 	for (const name of ['bash', 'SHELL', 'mcp__host__bash']) assert.equal(classifyTool(name).phase, 'run');

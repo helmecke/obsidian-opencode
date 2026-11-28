@@ -324,7 +324,7 @@ export class ConversationRenderer {
 			part.root.remove();
 			entry.parts.delete(key);
 		}
-		entry.activity ??= new ActivityLayout(entry.body, this.options.isReadingActivity);
+		entry.activity ??= new ActivityLayout(entry.body, (group) => this.options.isReadingActivity?.(group) ?? false);
 		entry.activity.render(rows, !completed);
 		this.syncEdgeClasses(entry, rows);
 		this.syncChangedFiles(entry, assistant, messages);

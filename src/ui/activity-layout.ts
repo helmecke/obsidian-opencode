@@ -11,14 +11,14 @@ const liveRows = 7;
 
 /** Leave already ordered nodes alone; use state-preserving moves where the host supports them. */
 export function placeInOrder(parent: HTMLElement, nodes: readonly HTMLElement[]): void {
-	const move = (parent as HTMLElement & { moveBefore?(node: Node, before: Node | null): void }).moveBefore;
+	const target = parent as HTMLElement & { moveBefore?(node: Node, before: Node | null): void };
 	let cursor = parent.firstChild;
 	for (const node of nodes) {
 		if (node === cursor) {
 			cursor = cursor.nextSibling;
-		} else if (move && node.parentNode && node.isConnected === parent.isConnected
+		} else if (target.moveBefore && node.parentNode && node.isConnected === parent.isConnected
 			&& node.getRootNode() === parent.getRootNode()) {
-			move.call(parent, node, cursor);
+			target.moveBefore(node, cursor);
 		} else {
 			parent.insertBefore(node, cursor);
 		}
