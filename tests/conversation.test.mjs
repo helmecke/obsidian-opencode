@@ -168,6 +168,41 @@ test('a failure updates the activity line and preserves row details without open
 	assert.match(row.querySelector('.opencode-tool-body').textContent, /Error.*No such file/s);
 });
 
+test('reasoning joins work, and text, delegation and questions split the group in both settings', () => {
+	const target = container();
+	let showReasoning = true;
+	const view = renderer(target, { showReasoning: () => showReasoning });
+	const special = (name) => ({ ...tool(name), name });
+	const content = [reasoning('Before work'), tool('one'), reasoning('First work'),
+		special('task'), tool('two'), reasoning('Between calls'), tool('three'),
+		special('question'), tool('four'), tool('five'), ...text('A break'), tool('six'), tool('seven')];
+	const render = () => view.render([assistant('a1', content, { created: 0, completed: 20 })]);
+	render();
+	const body = target.querySelector('.opencode-message-body-assistant');
+	const [before, first, task, second, question, third, prose, fourth] = body.children;
+	assert.match(before.className, /opencode-part-reasoning/);
+	assert.equal(task.querySelector('.opencode-tool-name').textContent, 'task');
+	assert.equal(question.querySelector('.opencode-tool-name').textContent, 'question');
+	assert.match(prose.className, /opencode-part-text/);
+	const firstTool = first.querySelector('.opencode-part-tool');
+	const secondTool = second.querySelector('.opencode-part-tool');
+	assert.equal(first.querySelectorAll('.opencode-part-reasoning').length, 1);
+	assert.deepEqual(Array.from(second.querySelector('.opencode-activity-group-body').children),
+		[secondTool, second.querySelector('.opencode-part-reasoning'), second.querySelectorAll('.opencode-part-tool')[1]]);
+	assert.equal(second.querySelector('summary').textContent, '1 file read', 'Reasoning adds a row but no tool count');
+	click(first.querySelector('summary'));
+	firstTool.querySelector('details').open = true;
+	showReasoning = false;
+	render();
+	assert.deepEqual(Array.from(body.children), [firstTool, task, second, question, third, prose, fourth]);
+	assert.equal(body.querySelector('.opencode-part-reasoning'), null);
+	assert.equal(firstTool.querySelector('details').open, true);
+	assert.equal(second.querySelector('summary').textContent, '1 file read');
+	showReasoning = true;
+	render();
+	assert.equal(firstTool.closest('.opencode-activity-group').open, true, 'The explicit group choice survives the setting');
+});
+
 test('entries use a quoted prompt aside with accessible labels and no visible role text', () => {
 	const target = container();
 	renderer(target).render([

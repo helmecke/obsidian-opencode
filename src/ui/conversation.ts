@@ -326,7 +326,7 @@ export class ConversationRenderer {
 		}
 		entry.activity ??= new ActivityLayout(entry.body, this.options.isReadingActivity);
 		entry.activity.render(rows, !completed);
-		this.syncEdgeClasses(entry);
+		this.syncEdgeClasses(entry, rows);
 		this.syncChangedFiles(entry, assistant, messages);
 		this.syncFootnote(entry, footnote);
 	}
@@ -411,10 +411,9 @@ export class ConversationRenderer {
 	}
 
 	/** Mark the first and last part kind so a server-side message split keeps its group gap. */
-	private syncEdgeClasses(entry: Entry): void {
-		const parts = [...entry.parts.values()];
-		const first = parts[0]?.kind;
-		const last = parts[parts.length - 1]?.kind;
+	private syncEdgeClasses(entry: Entry, rows: readonly ActivityRow[]): void {
+		const first = entry.parts.get(rows[0]?.key ?? '')?.kind;
+		const last = entry.parts.get(rows[rows.length - 1]?.key ?? '')?.kind;
 		const group = (kind: string | undefined) => kind === 'tool' || kind === 'reasoning';
 		entry.root.toggleClass('opencode-first-part-text', first === 'text');
 		entry.root.toggleClass('opencode-first-part-group', group(first));
