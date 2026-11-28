@@ -1149,3 +1149,40 @@ snapshot. The guard now requires a snapshot whose selection was cleared, and a
 pending form or permission keeps ingestion and the transcript. After the fix,
 the same live form kept its 15-message transcript and the question tool
 completed. The earlier 2026-11-22 completion record remains consistent.
+
+## Grouped tool activity (2026-11-28, live acceptance)
+
+The production build (`main.js` SHA-256
+`d44840d9ed7ab01c081df817f1bf72ed0f64cb704864f61500bf6c3d9da8022a`) ran in
+the disposable `obsidian-test-vault` with Obsidian 1.15.1, Electron 43.8.9,
+and a managed OpenCode 2.3.2 service. The test tracked only synthetic Markdown
+fixtures in the vault's Git worktree. Obsidian's CLI inspected and interacted
+with the real transcript while the Seaglass Alpha Free model ran the tools.
+
+- A tool turn read 16 fixtures and attempted one missing file, edited two
+  fixtures, and ran three shell calls. The native group lines settled to
+  `1 failed · 17 files read`, `2 files changed (+2 −2)`, and `3 commands run`,
+  with search, file-diff, and terminal icons. Each count included the whole
+  group, not just the rows in the live window.
+- At eight read calls, the open group showed rows 2–8. With the viewport
+  671 px from the bottom, a ninth call streamed in while the same seven DOM
+  rows stayed in place. Returning to the bottom immediately advanced the
+  window to rows 3–9. On settlement the group folded and all 17 read rows
+  were available in their original order. In a separate live turn, closing
+  and reopening a read group by its summary kept that same disclosure open
+  after settlement with all ten rows.
+- The failure count used the same computed error colour as the failed row.
+  Opening the settled group and failed row exposed the `Failed` status and
+  the file-not-found detail. Opening a shell row showed its duration, input,
+  and result.
+- **Changed files** stayed separate from the edit group and last in the
+  message that reported the changes. It started folded with both fixture
+  paths and an empty body. Expanding it loaded two file rows, and expanding
+  the first showed one addition and one removal; the other file's patch
+  stayed unopened.
+
+No Obsidian errors were captured. This live check covered one desktop theme and
+one service version. The first vault run had no Git worktree and did not expose
+**Changed files**; that disclosure was checked on the Git-backed rerun.
+Automated verification after the regrouping fix: `npm test` passed 364 tests,
+`npm run build` succeeded, and `npm run lint` reported no problems.

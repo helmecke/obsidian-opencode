@@ -37,6 +37,194 @@ function renderer(target, options = {}) {
 	return new ConversationRenderer(target, { createMarkdown, ...options });
 }
 
+test('streamed grouping keeps existing roots, their listeners, order and the open disclosure', () => {
+	const target = container();
+	const view = renderer(target);
+	const edit = (id) => ({ ...tool(id, { filePath: `${id}.md` }), name: 'edit' });
+	const first = edit('edit-one');
+	const second = edit('edit-two');
+	view.render([assistant('a1', [first, second], { created: 0 })]);
+	const group = target.querySelector('details.opencode-activity-group');
+	const inner = group.querySelector('.opencode-activity-group-body');
+	const initial = Array.from(inner.children);
+	const detail = initial[0].querySelector('details');
+	detail.open = true;
+	group.open = true;
+	let clicks = 0;
+	detail.querySelector('summary').addEventListener('click', () => clicks++);
+
+	view.render([assistant('a1', [tool('lookup'), first, { ...second, time: { created: 10, ran: 20 } }, edit('edit-three')],
+		{ created: 0 })]);
+	assert.equal(target.querySelector('.opencode-activity-group'), group);
+	assert.equal(group.open, true);
+	assert.deepEqual(Array.from(inner.children).slice(1, 3), initial);
+	assert.deepEqual(Array.from(inner.querySelectorAll('.opencode-tool-name'), (name) => name.textContent),
+		['read', 'edit', 'edit', 'edit']);
+	assert.equal(detail.open, true);
+	click(detail.querySelector('summary'));
+	assert.equal(clicks, 1);
+	assert.equal(detail.open, false);
+});
+
+test('only multi-row groups get a named native summary and a decorative phase icon', () => {
+	for (const [name, icon, label] of [
+		['read', 'search', '2 files read'],
+		['edit', 'file-diff', '2 files changed'],
+		['shell', 'terminal', '2 commands run'],
+		['todoread', 'wrench', '2 steps'],
+	]) {
+		const target = container();
+		const view = renderer(target);
+		const call = (id) => ({ ...tool(id), name,
+			state: { status: 'completed', input: { path: `${id}.md` }, content: [] } });
+		view.render([assistant('a1', [call('one')], { created: 0 })]);
+		const bare = target.querySelector('.opencode-message-body-assistant > .opencode-part-tool');
+		assert.ok(bare);
+		assert.equal(target.querySelector('.opencode-activity-group'), null);
+		view.render([assistant('a1', [call('one'), call('two')], { created: 0, completed: 30 })]);
+		const summary = target.querySelector('details.opencode-activity-group > summary.opencode-disclosure-summary');
+		assert.equal(summary.textContent, label);
+		assert.equal(summary.hasAttribute('aria-label'), false, 'The native accessible name comes from the line');
+		assert.ok(summary.querySelector(`[aria-hidden="true"] .opencode-disclosure-glyph .lucide-${icon}`));
+		assert.ok(summary.querySelector('[aria-hidden="true"] .opencode-disclosure-chevron .lucide-chevron-right'));
+		assert.equal(target.querySelector('.opencode-activity-group-body > .opencode-part-tool'), bare);
+		click(summary);
+		assert.equal(summary.parentElement.open, true);
+	}
+});
+
+test('the live group keeps seven rows, pauses the slice and restores all rows on settling', () => {
+	const target = container();
+	let reading = false;
+	const view = renderer(target, { isReadingActivity: () => reading });
+	const calls = Array.from({ length: 11 }, (_, index) => tool(`read-${index}`, { path: `note-${index}` }));
+	const render = (count, completed) => view.render([assistant('a1', calls.slice(0, count), { created: 0, completed })]);
+	render(8);
+	const group = target.querySelector('details.opencode-activity-group');
+	const shown = () => Array.from(group.querySelectorAll('.opencode-tool-preview'), (preview) => preview.textContent);
+	assert.equal(group.open, true);
+	assert.equal(group.querySelector('summary').textContent, '8 files read');
+	assert.deepEqual(shown(), calls.slice(1, 8).map(({ state }) => state.input.path));
+	const original = group.querySelector('.opencode-part-tool');
+	reading = true;
+	render(10);
+	assert.equal(group.querySelector('summary').textContent, '10 files read');
+	assert.deepEqual(shown(), calls.slice(1, 8).map(({ state }) => state.input.path));
+	assert.equal(group.querySelector('.opencode-part-tool'), original);
+	reading = false;
+	render(11);
+	assert.deepEqual(shown(), calls.slice(4).map(({ state }) => state.input.path));
+	render(11, 20);
+	assert.equal(group.open, false);
+	assert.deepEqual(shown(), calls.map(({ state }) => state.input.path));
+	assert.equal(group.querySelectorAll('.opencode-part-tool')[1], original);
+});
+
+test('only the newest group is live and an explicitly opened group stays open on completion', () => {
+	const target = container();
+	const view = renderer(target);
+	const read = Array.from({ length: 9 }, (_, index) => tool(`read-${index}`));
+	const shell = Array.from({ length: 9 }, (_, index) => ({ ...tool(`shell-${index}`), name: 'bash' }));
+	const render = (completed) => view.render([assistant('a1', [...read, ...shell], { created: 0, completed })]);
+	render();
+	const [first, last] = target.querySelectorAll('details.opencode-activity-group');
+	assert.equal(first.open, false);
+	assert.equal(first.querySelectorAll('.opencode-part-tool').length, 9);
+	assert.equal(last.open, true);
+	assert.equal(last.querySelectorAll('.opencode-part-tool').length, 7);
+	const summary = last.querySelector('summary');
+	click(summary);
+	assert.equal(last.open, false);
+	render();
+	assert.equal(last.open, false, 'The reader can close a live group');
+	click(summary);
+	render(20);
+	assert.equal(last.open, true);
+	assert.equal(last.querySelectorAll('.opencode-part-tool').length, 9);
+});
+
+test('a paused slice follows live rows when the containing group is merged into another disclosure', () => {
+	const target = container();
+	let pausedGroup;
+	const view = renderer(target, { isReadingActivity: (group) => group === pausedGroup });
+	const edits = Array.from({ length: 7 }, (_, index) => ({ ...tool(`edit-${index}`), name: 'edit' }));
+	const reads = Array.from({ length: 5 }, (_, index) => tool(`read-${index}`, { filePath: `read-${index}` }));
+	const render = (parts) => view.render([assistant('a1', parts, { created: 0 })]);
+	render([...edits, ...reads]);
+	const [earlier, live] = target.querySelectorAll('.opencode-activity-group');
+	const originalRows = Array.from(live.querySelector('.opencode-activity-group-body').children);
+	pausedGroup = live;
+	render([...edits, ...reads, { ...tool('another'), name: 'edit' }]);
+	assert.equal(target.querySelector('.opencode-activity-group'), earlier);
+	assert.equal(earlier.open, true);
+	const body = earlier.querySelector('.opencode-activity-group-body');
+	assert.deepEqual(Array.from(body.children), originalRows);
+	pausedGroup = undefined;
+	view.resumeLiveWindows();
+	assert.equal(body.children.length, 7);
+	assert.equal(body.children[1], originalRows[0]);
+});
+
+test('a failure updates the activity line and preserves row details without opening a settled group', () => {
+	const target = container();
+	const view = renderer(target);
+	const bash = { ...tool('one', { command: 'one' }), name: 'bash' };
+	const failed = { ...tool('two', { command: 'two' }), name: 'shell',
+		state: { status: 'error', input: { command: 'two' }, error: { message: 'No such file' } } };
+	const render = (second, completed) => view.render([assistant('a1', [bash, second], { created: 0, completed })]);
+	render({ ...failed, state: bash.state });
+	const group = target.querySelector('.opencode-activity-group');
+	assert.equal(group.open, true);
+	render(failed);
+	assert.equal(group.open, true, 'A live failure does not close its group');
+	const summary = group.querySelector('summary');
+	assert.equal(summary.textContent, '1 failed · 2 commands run');
+	assert.equal(summary.querySelector('.opencode-activity-group-failed').textContent, '1 failed');
+	render(failed, 20);
+	assert.equal(group.open, false, 'A settled failure does not open its group');
+	click(summary);
+	const row = group.querySelector('.is-failed').closest('details');
+	assert.equal(row.open, false);
+	assert.equal(row.querySelector('.opencode-tool-status').textContent, 'Failed');
+	click(row.querySelector('summary'));
+	assert.match(row.querySelector('.opencode-tool-body').textContent, /Error.*No such file/s);
+});
+
+test('reasoning joins work, and text, delegation and questions split the group in both settings', () => {
+	const target = container();
+	let showReasoning = true;
+	const view = renderer(target, { showReasoning: () => showReasoning });
+	const special = (name) => ({ ...tool(name), name });
+	const content = [reasoning('Before work'), tool('one'), reasoning('First work'),
+		special('task'), tool('two'), reasoning('Between calls'), tool('three'),
+		special('question'), tool('four'), tool('five'), ...text('A break'), tool('six'), tool('seven')];
+	const render = () => view.render([assistant('a1', content, { created: 0, completed: 20 })]);
+	render();
+	const body = target.querySelector('.opencode-message-body-assistant');
+	const [before, first, task, second, question, third, prose, fourth] = body.children;
+	assert.match(before.className, /opencode-part-reasoning/);
+	assert.equal(task.querySelector('.opencode-tool-name').textContent, 'task');
+	assert.equal(question.querySelector('.opencode-tool-name').textContent, 'question');
+	assert.match(prose.className, /opencode-part-text/);
+	const firstTool = first.querySelector('.opencode-part-tool');
+	const secondTool = second.querySelector('.opencode-part-tool');
+	assert.equal(first.querySelectorAll('.opencode-part-reasoning').length, 1);
+	assert.deepEqual(Array.from(second.querySelector('.opencode-activity-group-body').children),
+		[secondTool, second.querySelector('.opencode-part-reasoning'), second.querySelectorAll('.opencode-part-tool')[1]]);
+	assert.equal(second.querySelector('summary').textContent, '1 file read', 'Reasoning adds a row but no tool count');
+	click(first.querySelector('summary'));
+	firstTool.querySelector('details').open = true;
+	showReasoning = false;
+	render();
+	assert.deepEqual(Array.from(body.children), [firstTool, task, second, question, third, prose, fourth]);
+	assert.equal(body.querySelector('.opencode-part-reasoning'), null);
+	assert.equal(firstTool.querySelector('details').open, true);
+	assert.equal(second.querySelector('summary').textContent, '1 file read');
+	showReasoning = true;
+	render();
+	assert.equal(firstTool.closest('.opencode-activity-group').open, true, 'The explicit group choice survives the setting');
+});
+
 test('entries use a quoted prompt aside with accessible labels and no visible role text', () => {
 	const target = container();
 	renderer(target).render([

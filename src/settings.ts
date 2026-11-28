@@ -64,7 +64,7 @@ export class OpenCodeSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Show reasoning',
-				desc: 'Show model reasoning in the transcript as a collapsed row with a one-line preview. Hidden by default, and changes apply to open chats immediately.',
+				desc: 'Show model reasoning as a collapsed row with a one-line preview. A thought can join an activity group. Hidden by default, and changes apply to open chats immediately.',
 				control: { type: 'toggle', key: 'showReasoning' },
 			},
 			{

@@ -95,6 +95,47 @@ test('a delegated child renders read-only with the delegated-task label, and a t
 	assert.equal(content.querySelector('.callout-title-inner').textContent, 'You', 'The default attribution is restored');
 });
 
+test('scrolling away or focusing inside holds the live window until both reading cues clear', async () => {
+	const { content, opening, renderer } = fixture();
+	document.body.appendChild(content);
+	const messages = renderer.messagesElement;
+	Object.defineProperties(messages, { scrollHeight: { value: 1000 }, clientHeight: { value: 300 } });
+	const parts = Array.from({ length: 12 }, (_, index) => ({ type: 'tool', id: `t${index}`, name: 'read',
+		time: { created: 0 }, state: { status: 'running', input: { path: `note-${index}` }, metadata: {} } }));
+	const refresh = (count) => renderer.refresh(state(session('top'), [
+		{ id: 'a1', type: 'assistant', time: { created: 0 }, content: parts.slice(0, count) },
+	]));
+	const inWindow = () => Array.from(messages.querySelectorAll('.opencode-tool-preview'), (preview) => preview.textContent);
+	const scroll = (top) => { messages.scrollTop = top; messages.dispatchEvent(new Event('scroll')); };
+
+	try {
+		scroll(700);
+		refresh(8);
+		assert.equal(inWindow()[0], 'note-1');
+		scroll(500);
+		refresh(10);
+		assert.equal(messages.scrollTop, 500);
+		assert.equal(inWindow()[0], 'note-1');
+		scroll(621);
+		assert.equal(inWindow()[0], 'note-3', 'Returning within 80px advances without a service event');
+		const summary = messages.querySelector('.opencode-tool summary');
+		summary.focus();
+		refresh(12);
+		assert.equal(document.activeElement, summary);
+		assert.equal(inWindow()[0], 'note-3');
+		scroll(500);
+		renderer.composerElement.focus();
+		await Promise.resolve();
+		assert.equal(inWindow()[0], 'note-3', 'Leaving focus alone is not enough when scrolled away');
+		scroll(700);
+		assert.equal(inWindow()[0], 'note-5');
+	} finally {
+		opening.unload();
+		renderer.dispose();
+		content.remove();
+	}
+});
+
 test('the attach icon sits beside Retry discovery and offers only available sources', () => {
 	const f = fixture();
 	const top = () => state(session('top'), []);
