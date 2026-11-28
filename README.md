@@ -88,8 +88,8 @@ startup never writes the shared service registration.
 **Settings → OpenCode Chat → Show reasoning** is off by default. While it is off, the
 transcript omits model reasoning entirely: no summary row, icon, preview, or
 body, for live and reopened conversations alike. When it is on, reasoning
-appears as a collapsed row with a one-line preview that expands to its full
-Markdown, in the same way as tool activity. Changes apply to an open chat
+appears as a collapsed row that can join an activity group. Its one-line
+preview expands to the full Markdown. Changes apply to an open chat
 immediately, without reloading the plugin or reselecting the conversation. The
 setting controls presentation only: OpenCode still produces reasoning, and the
 plugin never stores it.
@@ -243,12 +243,9 @@ details.
 - One faint line after an assistant turn shows the model, agent, and elapsed
   duration when the run provides them. Missing values are omitted, and the line
   stays absent while the answer is still streaming.
-- Tool activity folds into a compact single-line row with a leading icon, a
-  name, and a one-line preview. A tool row also shows its status or duration.
-  When **Show reasoning** is enabled, reasoning uses the same folded row; it is
-  hidden by default. Hovering or focusing a row swaps the icon for a chevron that
-  points down while the row is open. Expanded details stay plain text, and long
-  previews truncate instead of widening the column.
+- [Tool activity](#tool-activity-permissions-and-forms) folds into compact
+  phase summaries. Hovering or focusing a summary swaps its leading icon for a
+  chevron that points down while the disclosure is open.
 - A delegated subagent's report appears where it occurred as an Obsidian embed,
   titled with the agent and task description and rendered as Markdown with its
   links. A cancelled report says so in the title. The embed's top-right link
@@ -380,10 +377,21 @@ for the group. The plugin does not change it for you.
 
 ## Tool activity, permissions, and forms
 
-Tool calls appear as compact, collapsed entries that can be expanded to inspect
-their input, progress, result, or failure. Running, successful, and failed calls
-are distinguished. Tool output is shown as text, never interpreted as executable
-HTML or scripts. Truncated details are labelled.
+Tool activity groups nearby calls by phase, such as exploring, editing, or
+running commands. Each group folds into one line summarising its work: files
+changed (with added and removed lines when available), failures, commands run,
+files read, and searches. A single row appears on its own. Delegations and
+questions also keep their own rows.
+
+While the assistant is working, the newest group opens to show up to seven of
+its latest rows. Scroll away from the bottom or focus inside the group to pause
+the preview. When the group settles, all its rows become available, and it folds
+unless you opened it yourself.
+
+Expand a tool row to inspect its input, progress, result, or failure. The row
+shows its status or duration, and a failed call is counted in the group line.
+Tool details stay plain text; truncated details are labelled. The separate
+**Changed files** disclosure still opens the turn’s file patches.
 
 Pending permission requests display the action, resources, any message, and the
 server-provided persistent-save scope. Decisions are explicit:
