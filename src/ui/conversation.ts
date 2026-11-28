@@ -25,6 +25,8 @@ export interface ConversationOptions {
 	agentLabel?(agent: string): string;
 	/** Whether reasoning parts are shown; read on every render so a toggle applies live. */
 	showReasoning?(): boolean;
+	/** Pause the live activity window while the reader is away or inside its disclosure. */
+	isReadingActivity?(group: HTMLElement): boolean;
 	/** Attribute for the user's own records; a child transcript labels the delegated task. */
 	promptLabel?: string;
 	/** Open a subagent child session from its report embed. */
@@ -318,7 +320,7 @@ export class ConversationRenderer {
 			part.root.remove();
 			entry.parts.delete(key);
 		}
-		entry.activity ??= new ActivityLayout(entry.body);
+		entry.activity ??= new ActivityLayout(entry.body, this.options.isReadingActivity);
 		entry.activity.render(rows, !completed);
 		this.syncEdgeClasses(entry);
 		this.syncChangedFiles(entry, assistant, messages);

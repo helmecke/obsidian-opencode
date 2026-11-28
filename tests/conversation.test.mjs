@@ -93,6 +93,56 @@ test('only multi-row groups get a named native summary and a decorative phase ic
 	}
 });
 
+test('the live group keeps seven rows, pauses the slice and restores all rows on settling', () => {
+	const target = container();
+	let reading = false;
+	const view = renderer(target, { isReadingActivity: () => reading });
+	const calls = Array.from({ length: 11 }, (_, index) => tool(`read-${index}`, { path: `note-${index}` }));
+	const render = (count, completed) => view.render([assistant('a1', calls.slice(0, count), { created: 0, completed })]);
+	render(8);
+	const group = target.querySelector('details.opencode-activity-group');
+	const shown = () => Array.from(group.querySelectorAll('.opencode-tool-preview'), (preview) => preview.textContent);
+	assert.equal(group.open, true);
+	assert.equal(group.querySelector('summary').textContent, '8 files read');
+	assert.deepEqual(shown(), calls.slice(1, 8).map(({ state }) => state.input.path));
+	const original = group.querySelector('.opencode-part-tool');
+	reading = true;
+	render(10);
+	assert.equal(group.querySelector('summary').textContent, '10 files read');
+	assert.deepEqual(shown(), calls.slice(1, 8).map(({ state }) => state.input.path));
+	assert.equal(group.querySelector('.opencode-part-tool'), original);
+	reading = false;
+	render(11);
+	assert.deepEqual(shown(), calls.slice(4).map(({ state }) => state.input.path));
+	render(11, 20);
+	assert.equal(group.open, false);
+	assert.deepEqual(shown(), calls.map(({ state }) => state.input.path));
+	assert.equal(group.querySelectorAll('.opencode-part-tool')[1], original);
+});
+
+test('only the newest group is live and an explicitly opened group stays open on completion', () => {
+	const target = container();
+	const view = renderer(target);
+	const read = Array.from({ length: 9 }, (_, index) => tool(`read-${index}`));
+	const shell = Array.from({ length: 9 }, (_, index) => ({ ...tool(`shell-${index}`), name: 'bash' }));
+	const render = (completed) => view.render([assistant('a1', [...read, ...shell], { created: 0, completed })]);
+	render();
+	const [first, last] = target.querySelectorAll('details.opencode-activity-group');
+	assert.equal(first.open, false);
+	assert.equal(first.querySelectorAll('.opencode-part-tool').length, 9);
+	assert.equal(last.open, true);
+	assert.equal(last.querySelectorAll('.opencode-part-tool').length, 7);
+	const summary = last.querySelector('summary');
+	click(summary);
+	assert.equal(last.open, false);
+	render();
+	assert.equal(last.open, false, 'The reader can close a live group');
+	click(summary);
+	render(20);
+	assert.equal(last.open, true);
+	assert.equal(last.querySelectorAll('.opencode-part-tool').length, 9);
+});
+
 test('entries use a quoted prompt aside with accessible labels and no visible role text', () => {
 	const target = container();
 	renderer(target).render([

@@ -7,6 +7,7 @@ export type ActivityRow = ActivityPart & { key: string; root: HTMLElement };
 const phaseIcons: Record<ActivityPhase, string> = {
 	explore: 'search', edit: 'file-diff', run: 'terminal', other: 'wrench',
 };
+const liveRows = 7;
 
 /** Leave already ordered nodes alone; use state-preserving moves where the host supports them. */
 export function placeInOrder(parent: HTMLElement, nodes: readonly HTMLElement[]): void {
@@ -31,20 +32,28 @@ interface GroupView {
 	phase: ActivityPhase;
 	label: HTMLElement;
 	body: HTMLElement;
+	detached: DocumentFragment;
 	keys: Set<string>;
+	anchor: string;
+	window?: ReadonlySet<string>;
 }
 
 /** Reconcile groups without owning or recreating any of the part views. */
 export class ActivityLayout {
 	private groups: GroupView[] = [];
+	private readonly openByPart = new Map<string, boolean>();
 
-	constructor(private readonly container: HTMLElement) {}
+	constructor(private readonly container: HTMLElement, private readonly reading?: (group: HTMLElement) => boolean) {}
 
 	render(rows: readonly ActivityRow[], live: boolean): void {
+		const segments = segmentActivity(rows, live);
+		const newest = live ? [...segments].reverse().find((segment) => segment.type === 'group') : undefined;
+		const present = new Set(rows.map(({ key }) => key));
+		for (const key of this.openByPart.keys()) if (!present.has(key)) this.openByPart.delete(key);
 		const unmatched = new Set(this.groups);
 		const groups: GroupView[] = [];
 		const roots: HTMLElement[] = [];
-		for (const segment of segmentActivity(rows, live)) {
+		for (const segment of segments) {
 			if (segment.type === 'part') {
 				roots.push(segment.part.root);
 				continue;
@@ -56,9 +65,10 @@ export class ActivityLayout {
 				continue;
 			}
 			const keys = new Set(run.parts.map(({ key }) => key));
-			const group = this.matchGroup(unmatched, keys) ?? this.createGroup(summary.phase);
+			const group = this.matchGroup(unmatched, keys) ?? this.createGroup(summary.phase, run.parts[0]!.key);
 			unmatched.delete(group);
 			group.keys = keys;
+			if (!keys.has(group.anchor)) group.anchor = run.parts[0]!.key;
 			if (group.phase !== summary.phase) {
 				const icon = createDisclosureIcon(group.summary, phaseIcons[summary.phase]);
 				group.icon.replaceWith(icon);
@@ -67,13 +77,32 @@ export class ActivityLayout {
 			}
 			const label = summary.line.map(({ text }) => text).join(' · ');
 			if (group.label.textContent !== label) group.label.setText(label);
-			placeInOrder(group.body, run.parts.map(({ root }) => root));
+			this.updateWindow(group, run.parts, segment === newest);
 			groups.push(group);
 			roots.push(group.element);
 		}
 		placeInOrder(this.container, roots);
 		for (const group of unmatched) group.element.remove();
 		this.groups = groups;
+	}
+
+	private updateWindow(group: GroupView, parts: readonly ActivityRow[], live: boolean): void {
+		let explicit: boolean | undefined;
+		for (const key of group.keys) {
+			const open = this.openByPart.get(key);
+			if (open !== undefined) explicit = Boolean(explicit || open);
+		}
+		group.element.open = explicit ?? live;
+		if (!live) group.window = undefined;
+		else if (!group.window || !this.reading?.(group.element)) {
+			group.window = new Set(parts.slice(-liveRows).map(({ key }) => key));
+		}
+		const visible = [];
+		for (const { key, root } of parts) {
+			if (!group.window || group.window.has(key)) visible.push(root);
+			else if (root.parentNode !== group.detached) group.detached.appendChild(root);
+		}
+		placeInOrder(group.body, visible);
 	}
 
 	private matchGroup(unmatched: ReadonlySet<GroupView>, keys: ReadonlySet<string>): GroupView | undefined {
@@ -90,12 +119,20 @@ export class ActivityLayout {
 		return best;
 	}
 
-	private createGroup(phase: ActivityPhase): GroupView {
+	private createGroup(phase: ActivityPhase, anchor: string): GroupView {
 		const element = this.container.createEl('details', { cls: 'opencode-activity-group' });
 		const summary = element.createEl('summary', { cls: 'opencode-disclosure-summary opencode-activity-group-summary' });
 		const icon = createDisclosureIcon(summary, phaseIcons[phase]);
 		const label = summary.createSpan({ cls: 'opencode-activity-group-label' });
 		const body = element.createDiv({ cls: 'opencode-activity-group-body' });
-		return { element, summary, icon, phase, label, body, keys: new Set() };
+		const detached = element.ownerDocument.createDocumentFragment();
+		const group: GroupView = { element, summary, icon, phase, label, body, detached, anchor, keys: new Set() };
+		// Native pointer and keyboard activation both dispatch a click before toggling.
+		summary.addEventListener('click', (event) => {
+			if (event.defaultPrevented) return;
+			for (const key of group.keys) this.openByPart.delete(key);
+			this.openByPart.set(group.anchor, !element.open);
+		});
+		return group;
 	}
 }
